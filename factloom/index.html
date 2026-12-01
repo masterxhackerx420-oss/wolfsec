@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Factloom — WolfSec</title>
+<meta name="description" content="Interactive fact-intent graph workbench. Run commander, worker, and verifier roles offline, or connect a local factloom serve backend.">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --accent: #00e5ff;
+    --accent2: #7c4dff;
+    --hot: #ff2d55;
+    --text: #e0e0e0;
+    --muted: #9aa0b0;
+    --card: rgba(18,18,26,0.9);
+    --line: rgba(0,229,255,0.28);
+    --fact: #00e5ff;
+    --intent: #e0af68;
+    --ok: #9ece6a;
+    --open: #c0caf5;
+    --done: #bb9af7;
+    --human: #73daca;
+    --err: #ff6b8a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    line-height: 1.55;
+    background: #000 url("../assets/content (11).jpg") center/cover fixed;
+    min-height: 100vh;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.82);
+    z-index: -1;
+  }
+  header {
+    padding: 1rem 1.6rem;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    background: rgba(0,0,0,0.65);
+    backdrop-filter: blur(8px);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  header a {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: bold;
+    letter-spacing: 2px;
+  }
+  header a:hover { text-decoration: underline; }
+  header .brand {
+    color: var(--accent2);
+    letter-spacing: 4px;
+    font-weight: bold;
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 1.6rem 1.4rem 3rem;
+  }
+  h1 {
+    font-size: 2.2rem;
+    letter-spacing: 3px;
+    background: linear-gradient(90deg, #00e5ff, #7c4dff, #ff2d55);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 0.4rem;
+  }
+  .lede { color: #ddd; max-width: 70ch; margin-bottom: 1.2rem; }
+  .lede a { color: var(--accent2); }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1rem 1.1rem;
+    margin: 0 0 1rem;
+    backdrop-filter: blur(8px);
+  }
+  .panel h2, .side h2 {
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.7rem;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .modes { margin-bottom: 0.8rem; }
+  .mode-btn, button, select, input, textarea {
+    font: inherit;
+    color: var(--text);
+    background: rgba(0,0,0,0.5);
+    border: 1px solid #333;
+    border-radius: 4px;
+    padding: 0.55rem 0.85rem;
+  }
+  button, .mode-btn {
+    color: var(--accent);
+    border: 2px solid var(--accent);
+    font-weight: bold;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  button:hover, .mode-btn:hover {
+    background: var(--accent);
+    color: #000;
+    box-shadow: 0 0 16px var(--accent);
+  }
+  button.primary { background: rgba(0,229,255,0.12); }
+  button.ghost, .mode-btn {
+    border-color: rgba(0,229,255,0.45);
+    font-weight: 600;
+  }
+  .mode-btn[aria-pressed="true"] {
+    background: var(--accent);
+    color: #000;
+    box-shadow: 0 0 16px var(--accent);
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: default;
+    box-shadow: none;
+    background: rgba(0,0,0,0.5);
+    color: var(--accent);
+  }
+  input, select, textarea {
+    min-width: 0;
+    flex: 1;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 10px rgba(0,229,255,0.3);
+  }
+  textarea { width: 100%; min-height: 4.2rem; resize: vertical; }
+  .goal-line {
+    color: var(--muted);
+    margin: 0.35rem 0 0.15rem;
+  }
+  .counts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
+  .pill {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0.15rem 0.6rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+    background: rgba(0,0,0,0.35);
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 1rem;
+  }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  .node {
+    background: rgba(0,0,0,0.35);
+    border: 1px solid rgba(0,229,255,0.22);
+    border-radius: 10px;
+    padding: 0.75rem 0.85rem;
+    margin: 0 0 0.55rem;
+    cursor: pointer;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .node:hover { border-color: var(--accent); transform: translateX(3px); }
+  .node.selected { border-color: var(--accent2); box-shadow: 0 0 0 1px var(--accent2); }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 0.25rem;
+  }
+  .k-fact { color: var(--fact); }
+  .k-intent { color: var(--intent); }
+  .s-verified { color: var(--ok); }
+  .s-done { color: var(--done); }
+  .s-open { color: var(--open); }
+  .r-human { color: var(--human); }
+  .r-commander { color: var(--accent2); }
+  .r-worker { color: var(--fact); }
+  .r-verifier { color: var(--ok); }
+  .empty { color: #777; font-style: italic; padding: 0.8rem 0; }
+  #inspect h3 { font-size: 1.15rem; margin-bottom: 0.4rem; }
+  .layer {
+    margin: 0.7rem 0;
+    padding: 0.7rem 0.8rem;
+    border-left: 3px solid var(--accent2);
+    background: rgba(0,0,0,0.3);
+    border-radius: 0 8px 8px 0;
+  }
+  .layer .label {
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.25rem;
+  }
+  .layer.evidence, pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font: 0.85rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #c8c8d4;
+  }
+  .log {
+    max-height: 28vh;
+    overflow: auto;
+    margin-top: 0.4rem;
+  }
+  .log div {
+    font: 0.8rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--muted);
+    padding: 0.25rem 0;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .note, .err, .okmsg {
+    font-size: 0.9rem;
+    margin-top: 0.6rem;
+  }
+  .note {
+    color: var(--muted);
+    border-left: 3px solid var(--intent);
+    padding: 0.55rem 0.7rem;
+    background: rgba(224,175,104,0.08);
+    border-radius: 0 8px 8px 0;
+  }
+  .err { color: var(--err); }
+  .okmsg { color: var(--ok); }
+  .add-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  @media (max-width: 700px) { .add-grid { grid-template-columns: 1fr; } }
+  .hint { font-size: 0.82rem; color: var(--muted); }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--accent);
+    font-size: 0.86em;
+  }
+  pre.cmd {
+    margin: 0.5rem 0;
+    padding: 0.7rem 0.8rem;
+    background: rgba(0,0,0,0.45);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow-x: auto;
+  }
+</style>
+</head>
+<body>
+<header>
+  <a href="../">← WOLFSEC</a>
+  <span class="brand">FACTLOOM</span>
+  <a href="https://github.com/masterxhackerx420-oss/factloom" target="_blank" rel="noopener">GitHub</a>
+</header>
+
+<div class="wrap">
+  <h1>FACTLOOM</h1>
+  <p class="lede">
+    A layered fact-intent graph workbench. In demo mode the commander, worker, and verifier
+    loop runs entirely in this browser. Optionally connect a local
+    <code>factloom serve</code> backend to watch a live run.
+    Source:
+    <a href="https://github.com/masterxhackerx420-oss/factloom" target="_blank" rel="noopener">masterxhackerx420-oss/factloom</a>.
+  </p>
+
+  <div class="panel">
+    <div class="row modes">
+      <button type="button" class="mode-btn" id="demoModeBtn" aria-pressed="true">Demo mode</button>
+      <button type="button" class="mode-btn" id="liveModeBtn" aria-pressed="false">Live backend</button>
+      <span class="hint" id="modeHint">Offline scripted roles. No server required.</span>
+    </div>
+    <div class="row">
+      <input id="goalInput" placeholder="Set a custom goal, then Init or Reset">
+      <button type="button" class="primary" id="initBtn">Init</button>
+      <button type="button" class="primary" id="stepBtn">Step</button>
+      <button type="button" id="runBtn">Run 3</button>
+      <button type="button" class="ghost" id="resetBtn">Reset</button>
+    </div>
+    <div class="goal-line" id="goalLine">no goal yet</div>
+    <div class="counts" id="counts"></div>
+  </div>
+
+  <div class="panel" id="livePanel" hidden>
+    <h2>Live backend</h2>
+    <div class="row">
+      <input id="backendUrl" placeholder="http://127.0.0.1:8765 or http://10.227.14.126:8765" value="http://127.0.0.1:8765">
+      <button type="button" id="connectBtn">Connect</button>
+      <button type="button" class="ghost" id="pollBtn" aria-pressed="false">Poll off</button>
+    </div>
+    <p class="note" id="mixedNote">
+      This page is served over HTTPS. Browsers block requests from HTTPS GitHub Pages
+      to a local HTTP <code>factloom serve</code> URL (mixed content). Even over an HTTPS
+      tunnel, the current factloom server does not send CORS headers, so the request
+      may still be refused. If Connect fails, open the dashboard directly at the local
+      URL, or copy the serve command below and run it on your machine.
+    </p>
+    <pre class="cmd" id="serveCmd">factloom init --goal "Ship a local multi-agent dashboard"
+factloom serve --host 0.0.0.0 --port 8765 --demo</pre>
+    <div class="row">
+      <button type="button" class="ghost" id="copyCmdBtn">Copy serve command</button>
+      <span class="hint">Ollama example: <code>factloom serve --host 0.0.0.0 --port 8765 --model my-ai</code></span>
+    </div>
+    <div class="err" id="liveErr"></div>
+    <div class="okmsg" id="liveOk"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Filters and manual node</h2>
+    <div class="row">
+      <label class="hint">Kind
+        <select id="kindFilter">
+          <option value="all">all</option>
+          <option value="fact">fact</option>
+          <option value="intent">intent</option>
+        </select>
+      </label>
+      <label class="hint">Role
+        <select id="roleFilter">
+          <option value="all">all</option>
+          <option value="commander">commander</option>
+          <option value="worker">worker</option>
+          <option value="verifier">verifier</option>
+          <option value="human">human</option>
+        </select>
+      </label>
+    </div>
+    <div class="add-grid" style="margin-top:0.7rem">
+      <select id="addKind">
+        <option value="fact">fact</option>
+        <option value="intent">intent</option>
+      </select>
+      <input id="addTitle" placeholder="Title">
+      <input id="addSummary" placeholder="Summary">
+      <input id="addEvidence" placeholder="Evidence">
+      <input id="addParents" placeholder="Parent ids, comma-separated (optional)">
+      <button type="button" id="addBtn">Add node</button>
+    </div>
+    <p class="hint" id="addHint">Manual nodes are added as role <code>human</code>. Demo mode only — the live API has no add-node endpoint.</p>
+  </div>
+
+  <div class="layout">
+    <section class="panel">
+      <h2>Graph</h2>
+      <div id="nodes"></div>
+    </section>
+    <aside class="panel side">
+      <h2>Inspector</h2>
+      <div id="inspect"><p class="empty">Select a node to read its title, summary, and evidence.</p></div>
+      <h2 style="margin-top:1.2rem">Role log</h2>
+      <div class="log" id="log"></div>
+      <div class="row" style="margin-top:1rem">
+        <button type="button" class="ghost" id="downloadBtn">Download graph.json</button>
+        <button type="button" class="ghost" id="copyJsonBtn">Copy JSON</button>
+      </div>
+      <div class="okmsg" id="exportMsg"></div>
+    </aside>
+  </div>
+  <div class="err" id="err"></div>
+</div>
+
+<script>
+const DEFAULT_GOAL = "Ship a local multi-agent dashboard";
+const SERVE_CMD = `factloom init --goal "${DEFAULT_GOAL}"
+factloom serve --host 0.0.0.0 --port 8765 --demo`;
+const DEMO_INTENTS = [
+  ["Scope the work", "Name the constraints and a clear definition of done for this goal.", "Commander reviewed the operator goal and opened a scoping intent."],
+  ["Collect working facts", "Write down what is already known, assumed, or must be true for the goal.", "Commander opened a fact-gathering intent after scoping."],
+  ["Propose a first move", "Name one concrete, testable action that advances the goal.", "Commander asked for a first executable step."],
+  ["Review the first move", "Check whether the proposed action actually helps the goal and what is still open.", "Commander asked for a review of the work so far."]
+];
+const DEMO_FACTS = [
+  ["Constraints and definition of done", (goal, title) => [`The goal is: ${goal}. The run is complete once the goal is scoped, supporting facts are recorded, a first move is proposed, and that move is reviewed. All state stays in the local graph.`, `Derived from the operator goal while executing: ${title}.`]],
+  ["Working assumptions", (goal, title) => [`The operator wants progress on: ${goal}. Work is local, stdlib-only, and inspectable in the dashboard. Existing verified facts in the graph are treated as given.`, `Collected while executing: ${title}.`]],
+  ["First concrete move", (goal, title) => [`Do the smallest next action that produces a checkable result toward: ${goal}. Record the result as a fact and leave it for the verifier.`, `Proposed while executing: ${title}.`]],
+  ["Review of the first move", (goal, title) => [`The scoped goal, working assumptions, and first move are consistent with: ${goal}. Remaining work, if any, is another pass of the same commander-worker-verifier loop.`, `Reviewed while executing: ${title}.`]]
+];
+
+const $ = (id) => document.getElementById(id);
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[ch]));
+
+function utcnow() {
+  return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+function emptyGraph(goal) {
+  return { version: 1, goal: goal || "", updated_at: utcnow(), nodes: [], log: [] };
+}
+
+function nextId(nodes) {
+  let n = 0;
+  for (const node of nodes) {
+    const raw = String(node.id || "");
+    if (raw.startsWith("n") && /^\d+$/.test(raw.slice(1))) n = Math.max(n, Number(raw.slice(1)));
+  }
+  return "n" + (n + 1);
+}
+
+function addNode(graph, { kind, title, summary, evidence, role, status, parents }) {
+  const known = new Set(graph.nodes.map((node) => node.id));
+  const clean = [];
+  for (const parent of parents || []) {
+    if (!known.has(parent)) throw new Error("unknown parent node " + parent);
+    if (!clean.includes(parent)) clean.push(parent);
+  }
+  const node = {
+    id: nextId(graph.nodes),
+    kind,
+    title: (title || "").trim() || "untitled",
+    summary: (summary || "").trim(),
+    evidence: (evidence || "").trim(),
+    role,
+    status,
+    parents: clean,
+    created_at: utcnow()
+  };
+  graph.nodes.push(node);
+  return node;
+}
+
+function record(graph, role, message) {
+  graph.log.push({ ts: utcnow(), role, message });
+}
+
+function countsOf(graph) {
+  const kind = { fact: 0, intent: 0 };
+  const role = { commander: 0, worker: 0, verifier: 0, human: 0 };
+  const status = { open: 0, done: 0, verified: 0 };
+  for (const node of graph.nodes) {
+    if (kind[node.kind] != null) kind[node.kind] += 1; else kind[node.kind] = 1;
+    if (role[node.role] != null) role[node.role] += 1; else role[node.role] = 1;
+    if (status[node.status] != null) status[node.status] += 1; else status[node.status] = 1;
+  }
+  return { nodes: graph.nodes.length, kind, role, status };
+}
+
+function snapshotOf(graph, path) {
+  graph.updated_at = utcnow();
+  return {
+    goal: graph.goal || "",
+    path: path || "graph.json",
+    updated_at: graph.updated_at,
+    counts: countsOf(graph),
+    nodes: graph.nodes.slice(),
+    log: graph.log.slice()
+  };
+}
+
+function initializeGraph(goal) {
+  const clean = (goal || "").trim();
+  if (!clean) throw new Error("goal must not be empty");
+  const graph = emptyGraph(clean);
+  const node = addNode(graph, {
+    kind: "fact",
+    title: "Goal stated",
+    summary: clean,
+    evidence: "Provided by the operator at init.",
+    role: "human",
+    status: "verified",
+    parents: []
+  });
+  record(graph, "human", "initialized goal; recorded " + node.id);
+  return graph;
+}
+
+function findNodes(graph, { kind, role, status, excludeRoles } = {}) {
+  return graph.nodes.filter((node) => {
+    if (kind && node.kind !== kind) return false;
+    if (role && node.role !== role) return false;
+    if (status && node.status !== status) return false;
+    if (excludeRoles && excludeRoles.includes(node.role)) return false;
+    return true;
+  });
+}
+
+function demoTurn(graph) {
+  const pending = findNodes(graph, { kind: "fact", status: "done" });
+  if (pending.length) {
+    const node = pending[0];
+    node.status = "verified";
+    record(graph, "verifier", `verified fact ${node.id}: ${node.title}`);
+    return { role: "verifier", action: "verified", node_id: node.id, message: `verified fact ${node.id}  ${node.title}` };
+  }
+  const opened = findNodes(graph, { kind: "intent", status: "open", excludeRoles: ["human"] });
+  if (opened.length) {
+    const intent = opened[0];
+    const index = Math.min(findNodes(graph, { kind: "fact", role: "worker" }).length, DEMO_FACTS.length - 1);
+    const [title, build] = DEMO_FACTS[index];
+    const [summary, evidence] = build(graph.goal, intent.title);
+    const fact = addNode(graph, {
+      kind: "fact", title, summary, evidence, role: "worker", status: "done", parents: [intent.id]
+    });
+    intent.status = "done";
+    record(graph, "worker", `produced fact ${fact.id} from ${intent.id}: ${fact.title}`);
+    return { role: "worker", action: "produced", node_id: fact.id, message: `produced fact ${fact.id}  ${fact.title}` };
+  }
+  const intents = findNodes(graph, { kind: "intent", role: "commander" });
+  if (intents.length >= DEMO_INTENTS.length) {
+    record(graph, "commander", "demo loop complete; all scripted intents have been issued");
+    return { role: "commander", action: "idle", node_id: null, message: "demo loop complete" };
+  }
+  const [title, summary, evidence] = DEMO_INTENTS[intents.length];
+  const parents = graph.nodes[0] ? [graph.nodes[0].id] : [];
+  const node = addNode(graph, {
+    kind: "intent",
+    title,
+    summary: `${summary} Goal: ${graph.goal}`,
+    evidence,
+    role: "commander",
+    status: "open",
+    parents
+  });
+  record(graph, "commander", `proposed intent ${node.id}: ${node.title}`);
+  return { role: "commander", action: "proposed", node_id: node.id, message: `proposed intent ${node.id}  ${node.title}` };
+}
+
+let mode = "demo";
+let graph = initializeGraph(DEFAULT_GOAL);
+let state = snapshotOf(graph, "browser:demo");
+let selected = graph.nodes[0] ? graph.nodes[0].id : null;
+let busy = false;
+let pollTimer = null;
+let backendBase = "";
+
+function setErr(message) { $("err").textContent = message || ""; }
+function setLiveErr(message) { $("liveErr").textContent = message || ""; }
+function setLiveOk(message) { $("liveOk").textContent = message || ""; }
+function setExportMsg(message) { $("exportMsg").textContent = message || ""; }
+
+function currentNodes() {
+  return (mode === "live" ? (state.nodes || []) : graph.nodes);
+}
+
+function render() {
+  const snap = mode === "live" ? state : snapshotOf(graph, "browser:demo");
+  if (mode !== "live") state = snap;
+  const goal = snap.goal || "";
+  $("goalLine").textContent = goal
+    ? "goal: " + goal + (snap.updated_at ? "  ·  updated " + snap.updated_at : "")
+    : "no goal yet — enter one and click Init";
+  const counts = snap.counts || countsOf({ nodes: snap.nodes || [] });
+  const kind = counts.kind || {};
+  const status = counts.status || {};
+  $("counts").innerHTML = [
+    ["nodes", counts.nodes || 0],
+    ["facts", kind.fact || 0],
+    ["intents", kind.intent || 0],
+    ["open", status.open || 0],
+    ["done", status.done || 0],
+    ["verified", status.verified || 0]
+  ].map(([label, value]) => `<span class="pill">${escapeHtml(label)} ${value}</span>`).join("");
+
+  const kindFilter = $("kindFilter").value;
+  const roleFilter = $("roleFilter").value;
+  const nodes = (snap.nodes || []).filter((node) => {
+    if (kindFilter !== "all" && node.kind !== kindFilter) return false;
+    if (roleFilter !== "all" && node.role !== roleFilter) return false;
+    return true;
+  });
+  $("nodes").innerHTML = nodes.map((node) => {
+    const sel = node.id === selected ? " selected" : "";
+    const parents = (node.parents || []).join(", ") || "root";
+    return `<article class="node${sel}" data-id="${escapeHtml(node.id)}">
+      <div class="meta">
+        <span>${escapeHtml(node.id)}</span>
+        <span class="k-${escapeHtml(node.kind)}">${escapeHtml(node.kind)}</span>
+        <span class="s-${escapeHtml(node.status)}">${escapeHtml(node.status)}</span>
+        <span class="r-${escapeHtml(node.role)}">${escapeHtml(node.role)}</span>
+        <span>parents ${escapeHtml(parents)}</span>
+      </div>
+      <div>${escapeHtml(node.title)}</div>
+    </article>`;
+  }).join("") || `<p class="empty">${(snap.nodes || []).length ? "No nodes match the current filters." : "Graph is empty."}</p>`;
+  $("nodes").querySelectorAll(".node").forEach((el) => {
+    el.addEventListener("click", () => { selected = el.dataset.id; render(); });
+  });
+
+  const node = (snap.nodes || []).find((item) => item.id === selected);
+  if (node) {
+    const parents = (node.parents || []).join(", ") || "root";
+    $("inspect").innerHTML = `<h3>${escapeHtml(node.title)}</h3>
+      <div class="meta">
+        <span>${escapeHtml(node.id)}</span>
+        <span class="k-${escapeHtml(node.kind)}">${escapeHtml(node.kind)}</span>
+        <span class="s-${escapeHtml(node.status)}">${escapeHtml(node.status)}</span>
+        <span class="r-${escapeHtml(node.role)}">${escapeHtml(node.role)}</span>
+        <span>parents ${escapeHtml(parents)}</span>
+        <span>${escapeHtml(node.created_at || "")}</span>
+      </div>
+      <div class="layer"><div class="label">Title</div>${escapeHtml(node.title)}</div>
+      <div class="layer"><div class="label">Summary</div>${escapeHtml(node.summary)}</div>
+      <div class="layer evidence"><div class="label">Evidence</div>${escapeHtml(node.evidence)}</div>`;
+  } else {
+    $("inspect").innerHTML = `<p class="empty">Select a node to read its title, summary, and evidence.</p>`;
+  }
+
+  const log = (snap.log || []).slice().reverse();
+  $("log").innerHTML = log.map((entry) =>
+    `<div>${escapeHtml(entry.ts)}  ${escapeHtml(entry.role)}  ${escapeHtml(entry.message)}</div>`
+  ).join("") || `<p class="empty">No log yet.</p>`;
+
+  const live = mode === "live";
+  $("addBtn").disabled = live;
+  $("resetBtn").disabled = live;
+  $("addHint").textContent = live
+    ? "Manual nodes are demo-only. The live factloom API exposes /api/state, /api/init, and /api/step."
+    : "Manual nodes are added as role human. Demo mode only — the live API has no add-node endpoint.";
+}
+
+function normalizeBase(raw) {
+  return String(raw || "").trim().replace(/\/+$/, "");
+}
+
+function mixedContentRisk(base) {
+  try {
+    const target = new URL(base);
+    return location.protocol === "https:" && target.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function explainFetchError(base, err) {
+  if (mixedContentRisk(base)) {
+    return "Blocked: this HTTPS GitHub Pages site cannot call an HTTP backend (browser mixed content). Open " + base + " directly, or run the copied serve command on your machine.";
+  }
+  const text = String(err && err.message ? err.message : err);
+  if (/failed to fetch|networkerror|load failed|cors/i.test(text)) {
+    return "Could not reach " + base + ". If the server is running, CORS may be blocking this origin — the current factloom serve process does not send Access-Control-Allow-Origin headers. Open the local dashboard directly at " + base + ".";
+  }
+  return text;
+}
+
+function applyRemote(payload, resultHint) {
+  state = payload.state || payload;
+  const results = payload.results || [];
+  const last = results.length ? results[results.length - 1] : (payload.result || resultHint);
+  if (last && last.node_id) selected = last.node_id;
+  render();
+}
+
+async function liveGetState() {
+  const res = await fetch(backendBase + "/api/state", { cache: "no-store" });
+  if (!res.ok) throw new Error("state " + res.status);
+  state = await res.json();
+  render();
+}
+
+async function livePost(path, body) {
+  const res = await fetch(backendBase + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {})
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || (path + " " + res.status));
+  applyRemote(data);
+}
+
+function setMode(next) {
+  mode = next;
+  $("demoModeBtn").setAttribute("aria-pressed", String(next === "demo"));
+  $("liveModeBtn").setAttribute("aria-pressed", String(next === "live"));
+  $("livePanel").hidden = next !== "live";
+  $("modeHint").textContent = next === "live"
+    ? "Connect a local factloom serve URL to stream /api/state and run /api/step."
+    : "Offline scripted roles. No server required.";
+  if (next !== "live") stopPoll();
+  setLiveErr("");
+  setLiveOk("");
+  setErr("");
+  render();
+}
+
+function stopPoll() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  $("pollBtn").setAttribute("aria-pressed", "false");
+  $("pollBtn").textContent = "Poll off";
+}
+
+function startPoll() {
+  stopPoll();
+  if (!backendBase) return;
+  pollTimer = setInterval(() => {
+    if (busy || mode !== "live") return;
+    liveGetState().catch((err) => {
+      setLiveErr(explainFetchError(backendBase, err));
+      stopPoll();
+    });
+  }, 2000);
+  $("pollBtn").setAttribute("aria-pressed", "true");
+  $("pollBtn").textContent = "Poll on";
+}
+
+async function withBusy(fn) {
+  if (busy) return;
+  busy = true;
+  $("stepBtn").disabled = $("runBtn").disabled = $("initBtn").disabled = true;
+  setErr("");
+  setLiveErr("");
+  try {
+    await fn();
+  } catch (err) {
+    const message = mode === "live" ? explainFetchError(backendBase, err) : String(err.message || err);
+    setErr(message);
+    if (mode === "live") setLiveErr(message);
+  } finally {
+    busy = false;
+    $("stepBtn").disabled = $("runBtn").disabled = $("initBtn").disabled = false;
+    render();
+  }
+}
+
+function downloadJson() {
+  const snap = mode === "live" ? state : snapshotOf(graph, "graph.json");
+  const payload = {
+    version: 1,
+    goal: snap.goal || "",
+    updated_at: snap.updated_at,
+    nodes: snap.nodes || [],
+    log: snap.log || []
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "graph.json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  setExportMsg("Downloaded graph.json");
+}
+
+async function copyJson() {
+  const snap = mode === "live" ? state : snapshotOf(graph, "graph.json");
+  const payload = {
+    version: 1,
+    goal: snap.goal || "",
+    updated_at: snap.updated_at,
+    nodes: snap.nodes || [],
+    log: snap.log || []
+  };
+  await navigator.clipboard.writeText(JSON.stringify(payload, null, 2) + "\n");
+  setExportMsg("Copied graph.json to the clipboard");
+}
+
+$("demoModeBtn").onclick = () => {
+  setMode("demo");
+  if (!graph.goal) graph = initializeGraph(DEFAULT_GOAL);
+  selected = graph.nodes[0] ? graph.nodes[0].id : null;
+  render();
+};
+$("liveModeBtn").onclick = () => setMode("live");
+$("kindFilter").onchange = render;
+$("roleFilter").onchange = render;
+
+$("initBtn").onclick = () => withBusy(async () => {
+  const goal = $("goalInput").value.trim() || DEFAULT_GOAL;
+  if (mode === "live") {
+    if (!backendBase) throw new Error("connect a backend first");
+    await livePost("/api/init", { goal });
+    setLiveOk("Initialized remote graph");
+    return;
+  }
+  graph = initializeGraph(goal);
+  selected = graph.nodes[0].id;
+  render();
+});
+
+$("resetBtn").onclick = () => withBusy(async () => {
+  const goal = $("goalInput").value.trim() || graph.goal || DEFAULT_GOAL;
+  graph = initializeGraph(goal);
+  selected = graph.nodes[0].id;
+  setExportMsg("");
+  render();
+});
+
+$("stepBtn").onclick = () => withBusy(async () => {
+  if (mode === "live") {
+    if (!backendBase) throw new Error("connect a backend first");
+    await livePost("/api/step", { steps: 1 });
+    return;
+  }
+  if (!graph.goal) throw new Error("graph has no goal; click Init first");
+  const result = demoTurn(graph);
+  if (result.node_id) selected = result.node_id;
+  render();
+});
+
+$("runBtn").onclick = () => withBusy(async () => {
+  if (mode === "live") {
+    if (!backendBase) throw new Error("connect a backend first");
+    await livePost("/api/step", { steps: 3 });
+    return;
+  }
+  if (!graph.goal) throw new Error("graph has no goal; click Init first");
+  for (let i = 0; i < 3; i += 1) {
+    const result = demoTurn(graph);
+    if (result.node_id) selected = result.node_id;
+    if (result.action === "idle") break;
+  }
+  render();
+});
+
+$("addBtn").onclick = () => {
+  setErr("");
+  try {
+    if (mode === "live") throw new Error("manual nodes are available in demo mode only");
+    const parents = $("addParents").value.split(",").map((part) => part.trim()).filter(Boolean);
+    const node = addNode(graph, {
+      kind: $("addKind").value,
+      title: $("addTitle").value,
+      summary: $("addSummary").value,
+      evidence: $("addEvidence").value,
+      role: "human",
+      status: $("addKind").value === "intent" ? "open" : "verified",
+      parents
+    });
+    record(graph, "human", `added ${node.kind} ${node.id}: ${node.title}`);
+    selected = node.id;
+    $("addTitle").value = $("addSummary").value = $("addEvidence").value = $("addParents").value = "";
+    render();
+  } catch (err) {
+    setErr(String(err.message || err));
+  }
+};
+
+$("connectBtn").onclick = () => withBusy(async () => {
+  setLiveOk("");
+  const base = normalizeBase($("backendUrl").value);
+  if (!base) throw new Error("enter a factloom serve URL");
+  backendBase = base;
+  if (mixedContentRisk(base)) {
+    setLiveErr("This HTTPS page cannot fetch " + base + " because browsers block mixed content. You can still open that URL directly in another tab.");
+  }
+  await liveGetState();
+  setMode("live");
+  backendBase = base;
+  setLiveOk("Connected to " + base);
+});
+
+$("pollBtn").onclick = () => {
+  if (pollTimer) {
+    stopPoll();
+    return;
+  }
+  if (!backendBase) {
+    setLiveErr("connect a backend first");
+    return;
+  }
+  startPoll();
+};
+
+$("copyCmdBtn").onclick = async () => {
+  await navigator.clipboard.writeText(SERVE_CMD);
+  setLiveOk("Copied the local factloom serve command");
+};
+$("downloadBtn").onclick = downloadJson;
+$("copyJsonBtn").onclick = () => copyJson().catch((err) => setErr(String(err.message || err)));
+$("backendUrl").addEventListener("input", () => {
+  const base = normalizeBase($("backendUrl").value);
+  $("mixedNote").style.display = (!base || mixedContentRisk(base) || location.protocol === "https:") ? "" : "none";
+});
+
+$("goalInput").value = DEFAULT_GOAL;
+render();
+</script>
+</body>
+</html>
