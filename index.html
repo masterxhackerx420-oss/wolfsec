@@ -209,9 +209,36 @@
     color: #aaa;
     background: rgba(0,0,0,0.7);
   }
+  .top-link {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.85rem;
+    padding: 0.55rem 1rem;
+    background: rgba(0,0,0,0.78);
+    border-bottom: 1px solid rgba(0,229,255,0.5);
+    color: #00e5ff;
+    text-decoration: none;
+    font-weight: bold;
+    letter-spacing: 2px;
+  }
+  .top-link img {
+    width: 132px;
+    height: 70px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid rgba(0,229,255,0.55);
+  }
+  .top-link:hover { background: rgba(0,229,255,0.12); }
 </style>
 </head>
 <body>
+<a class="top-link" href="https://rexs-stay-frosty-board.grok.me/" target="_blank" rel="noopener">
+  <img src="https://rexs-stay-frosty-board.grok.me/og.jpg" alt="Stay Frosty Board">
+  <span>Stay Frosty Board</span>
+</a>
 <div id="bg-layer"></div>
 
 <div class="hero">
