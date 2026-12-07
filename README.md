@@ -14,5 +14,7 @@ Live Desk (WolfSec Array): https://wolfsec-array-web-hunter.grok.me/
 
 Social Scraper: https://rexs-social-scraper-wolfsec.grok.me/
 
+Rex's Recon Skill Pack: https://rexs-recon-skill-pack.grok.me/
+
 ## Local preview
 Open `index.html` in a browser.
